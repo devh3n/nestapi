@@ -18,6 +18,7 @@ use NestApi\Http\Response;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use SensitiveParameter;
 
 /**
  * Dynamic NestAPI client. Any method name is a service: the name is turned into
@@ -34,22 +35,31 @@ class NestApi
 {
     public const DEFAULT_BASE_URL = 'https://open.nestapi.ir';
 
+    private string $apikey;
     private int $version;
     private readonly string $baseUrl;
     private readonly ClientInterface $client;
     private readonly RequestFactoryInterface $requestFactory;
 
     /**
+     * @param string $apikey Your API key
+     * @param int $version Default api version
+     * @param string $baseUrl Base URL for the API
      * @param float $timeout Seconds; applies to the default client only. An
      *                       injected client brings its own timeout.
+     * @param ?ClientInterface $client your custom HTTP client
+     * @param ?RequestFactoryInterface $requestFactory your custom request factory
      */
     public function __construct(
+        #[SensitiveParameter]
+        ?string $apikey = null,
         int $version = 1,
         string $baseUrl = self::DEFAULT_BASE_URL,
         float $timeout = 30.0,
         ?ClientInterface $client = null,
         ?RequestFactoryInterface $requestFactory = null,
     ) {
+        $this->apikey = $apikey ?? '';
         $this->version = self::checkVersion($version);
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->client = $client ?? new Client(['timeout' => $timeout, 'verify' => true]);
@@ -73,7 +83,7 @@ class NestApi
      */
     public function call(string $service, array $params = []): Response
     {
-        return $this->request('GET', $service, $params);
+        return $this->request('POST', $service, $params);
     }
 
     /**
@@ -86,6 +96,10 @@ class NestApi
         $request = $this->requestFactory
             ->createRequest(strtoupper($method), $this->buildUrl($service, $params))
             ->withHeader('Accept', 'application/json');
+        
+        if ($this->apikey !== '') {
+            $request = $request->withHeader('Authorization', 'Bearer ' . $this->apikey);
+        }
 
         try {
             $response = $this->client->sendRequest($request);
