@@ -24,8 +24,8 @@ use SensitiveParameter;
  * Dynamic NestAPI client. Any method name is a service: the name is turned into
  * a route, so services can come and go without changes here.
  *
- *     $api->ipInfo(ip: '8.8.8.8');          // GET /apis-1/ip-info?ip=8.8.8.8
- *     $api->bmi(['age' => 30]);             // GET /apis-1/bmi?age=30
+ *     $api->ipInfo(ip: '8.8.8.8');          // GET /v1/ip-info?ip=8.8.8.8
+ *     $api->bmi(['age' => 30]);             // GET /v1/bmi?age=30
  *
  * Services named `call`, `request` or `version` collide with the public methods
  * below (in any letter case, since PHP method names are case-insensitive) and
@@ -33,7 +33,7 @@ use SensitiveParameter;
  */
 class NestApi
 {
-    public const DEFAULT_BASE_URL = 'https://open.nestapi.ir';
+    public const DEFAULT_BASE_URL = 'https://api.nestapi.ir';
 
     private string $apikey;
     private int $version;
@@ -179,7 +179,7 @@ class NestApi
      */
     private function buildUrl(string $service, array $params): string
     {
-        $url = sprintf('%s/apis-%d/%s', $this->baseUrl, $this->version, str_replace('%2F', '/', rawurlencode($service)));
+        $url = sprintf('%s/v%d/%s', $this->baseUrl, $this->version, str_replace('%2F', '/', rawurlencode($service)));
         $query = self::buildQuery($params);
 
         return $query === '' ? $url : "{$url}?{$query}";
