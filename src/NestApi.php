@@ -9,10 +9,14 @@ use GuzzleHttp\Psr7\HttpFactory;
 use InvalidArgumentException;
 use JsonException;
 use NestApi\Exception\ApiException;
-use NestApi\Exception\RateLimitException;
+use NestApi\Exception\BadRequestException;
+use NestApi\Exception\EmptyAnswerException;
+use NestApi\Exception\ForbiddenException;
 use NestApi\Exception\ServerException;
-use NestApi\Exception\ServiceNotFoundException;
+use NestApi\Exception\ServiceOrResultNotFoundException;
 use NestApi\Exception\TransportException;
+use NestApi\Exception\UnauthorizedException;
+use NestApi\Exception\UpstreamUnavailableException;
 use NestApi\Exception\ValidationException;
 use NestApi\Http\Response;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -235,10 +239,15 @@ class NestApi
         $message = is_string($error['message'] ?? null) ? $error['message'] : "API error (HTTP {$status}).";
 
         $class = match (true) {
-            $code === 'NOT_FOUND' => ServiceNotFoundException::class,
-            $code === 'PARAM_NOT_FOUND', $code === 'VALIDATION_ERROR' => ValidationException::class,
-            $code === 'RATE_LIMITED', $code === 'RATE_LIMIT_EXCEEDED' => RateLimitException::class,
-            $status >= 500 => ServerException::class,
+            $code === 'INTERNAL_ERROR', $status >= 500 => ServerException::class,
+            $code === 'BAD_REQUEST' => BadRequestException::class,
+            $code === 'NOT_FOUND' => ServiceOrResultNotFoundException::class,
+            $code === 'UNAUTHORIZED' => UnauthorizedException::class,
+            $code === 'FORBIDDEN' => ForbiddenException::class,
+            $code === 'PARAM_NOT_FOUND', $code === 'INVALID_PARAM_VALUE' => ValidationException::class,
+            $code === 'UPSTREAM_UNAVAILABLE' => UpstreamUnavailableException::class,
+            $code === 'EMPTY_ANSWER' => EmptyAnswerException::class,
+            
             default => ApiException::class,
         };
 
