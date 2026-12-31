@@ -12,11 +12,15 @@ use GuzzleHttp\Psr7\Response as HttpResponse;
 use InvalidArgumentException;
 use LogicException;
 use NestApi\Exception\ApiException;
-use NestApi\Exception\RateLimitException;
+use NestApi\Exception\BadRequestException;
+use NestApi\Exception\EmptyAnswerException;
+use NestApi\Exception\ForbiddenException;
 use NestApi\Exception\ServerException;
-use NestApi\Exception\ServiceNotFoundException;
+use NestApi\Exception\ServiceOrResultNotFoundException;
 use NestApi\Exception\TransportException;
+use NestApi\Exception\UnauthorizedException;
 use NestApi\Exception\ValidationException;
+use NestApi\Exception\UpstreamUnavailableException;
 use NestApi\Http\Response;
 use NestApi\NestApi;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -97,17 +101,17 @@ final class NestApiTest extends TestCase
     {
         $this->api()->$method();
 
-        self::assertSame("https://open.nestapi.ir/apis-1/{$route}", $this->lastUrl());
-        self::assertSame('GET', $this->client->requests[0]->getMethod());
+        self::assertSame("https://api.nestapi.ir/v1/{$route}", $this->lastUrl());
+        self::assertSame('POST', $this->client->requests[0]->getMethod());
     }
 
     public function testPrivateHelpersDoNotShadowServices(): void
     {
         $this->api()->buildUrl(a: 1);
-        self::assertSame('https://open.nestapi.ir/apis-1/build-url?a=1', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/build-url?a=1', $this->lastUrl());
 
         $this->api()->parse();
-        self::assertSame('https://open.nestapi.ir/apis-1/parse', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/parse', $this->lastUrl());
     }
 
     // Parameters
@@ -116,14 +120,14 @@ final class NestApiTest extends TestCase
     {
         $this->api()->bmi(age: 30, weight: 70, height: 175);
 
-        self::assertSame('https://open.nestapi.ir/apis-1/bmi?age=30&weight=70&height=175', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/bmi?age=30&weight=70&height=175', $this->lastUrl());
     }
 
     public function testArrayArgument(): void
     {
         $this->api()->bmi(['age' => 30, 'weight' => 70, 'height' => 175]);
 
-        self::assertSame('https://open.nestapi.ir/apis-1/bmi?age=30&weight=70&height=175', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/bmi?age=30&weight=70&height=175', $this->lastUrl());
     }
 
     public function testNamedArgumentsMayMatchInternalNames(): void
@@ -193,17 +197,17 @@ final class NestApiTest extends TestCase
     public function testCallUsesExactRoute(): void
     {
         $this->api()->call('MobileSearch', ['q' => 'x']);
-        self::assertSame('https://open.nestapi.ir/apis-1/MobileSearch?q=x', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/MobileSearch?q=x', $this->lastUrl());
 
         $this->api()->call('version');
-        self::assertSame('https://open.nestapi.ir/apis-1/version', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/version', $this->lastUrl());
     }
 
     public function testServiceNameCannotInjectIntoUrl(): void
     {
         $this->api()->call('a b?x=1#y', ['q' => 1]);
 
-        self::assertSame('https://open.nestapi.ir/apis-1/a%20b%3Fx%3D1%23y?q=1', $this->lastUrl());
+        self::assertSame('https://api.nestapi.ir/v1/a%20b%3Fx%3D1%23y?q=1', $this->lastUrl());
     }
 
     public function testRequestSendsMethodAndKeepsParamsInQuery(): void
@@ -229,14 +233,14 @@ final class NestApiTest extends TestCase
     {
         $this->api()->bmi();
 
-        self::assertStringContainsString('/apis-1/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v1/bmi', $this->lastUrl());
     }
 
     public function testConstructorVersion(): void
     {
         $this->api(version: 2)->bmi();
 
-        self::assertStringContainsString('/apis-2/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v2/bmi', $this->lastUrl());
     }
 
     public function testVersionReturnsCopyAndLeavesOriginalUnchanged(): void
@@ -247,10 +251,10 @@ final class NestApiTest extends TestCase
         self::assertNotSame($api, $copy);
 
         $copy->bmi();
-        self::assertStringContainsString('/apis-3/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v3/bmi', $this->lastUrl());
 
         $api->bmi();
-        self::assertStringContainsString('/apis-1/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v1/bmi', $this->lastUrl());
     }
 
     /** @return array<string, array{int}> */
@@ -282,7 +286,7 @@ final class NestApiTest extends TestCase
         $api->bmi();
         $api->bmi();
 
-        self::assertStringContainsString('/apis-1/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v1/bmi', $this->lastUrl());
     }
 
     // Configuration
@@ -293,7 +297,7 @@ final class NestApiTest extends TestCase
 
         (new NestApi(baseUrl: 'https://example.test/proxy/', client: $client))->bmi();
 
-        self::assertSame('https://example.test/proxy/apis-1/bmi', (string) $client->requests[0]->getUri());
+        self::assertSame('https://example.test/proxy/v1/bmi', (string) $client->requests[0]->getUri());
     }
 
     public function testRequestFactoryIsInjectable(): void
@@ -425,17 +429,18 @@ final class NestApiTest extends TestCase
     public static function errorCodes(): array
     {
         return [
-            'not found' => ['NOT_FOUND', 404, ServiceNotFoundException::class],
+            'not found' => ['NOT_FOUND', 404, ServiceOrResultNotFoundException::class],
+            'bad request' => ['BAD_REQUEST', 400, BadRequestException::class],
+            'unauthorized' => ['UNAUTHORIZED', 401, UnauthorizedException::class],
+            'forbidden' => ['FORBIDDEN', 403, ForbiddenException::class],
             'param not found' => ['PARAM_NOT_FOUND', 400, ValidationException::class],
-            'validation' => ['VALIDATION_ERROR', 422, ValidationException::class],
-            'rate limited' => ['RATE_LIMITED', 429, RateLimitException::class],
-            'rate limit exceeded' => ['RATE_LIMIT_EXCEEDED', 429, RateLimitException::class],
-            'known code wins over 5xx' => ['RATE_LIMITED', 503, RateLimitException::class],
+            'invalid param value' => ['INVALID_PARAM_VALUE', 422, ValidationException::class],
+            'upstream unavailable' => ['UPSTREAM_UNAVAILABLE', 400, UpstreamUnavailableException::class],
+            'empty answer' => ['EMPTY_ANSWER', 400, EmptyAnswerException::class],
             'other 500' => ['DATABASE_ERROR', 500, ServerException::class],
             'other 503' => ['SERVICE_UNAVAILABLE', 503, ServerException::class],
             'custom 5xx' => ['VOICES_FETCH_FAILED', 502, ServerException::class],
             'custom 4xx' => ['INVALID_IP', 400, ApiException::class],
-            'unknown 4xx' => ['FORBIDDEN', 403, ApiException::class],
             'just below 500' => ['SOMETHING', 499, ApiException::class],
         ];
     }
@@ -462,12 +467,12 @@ final class NestApiTest extends TestCase
     {
         $this->expectException(ValidationException::class);
 
-        $this->api('{"success":false,"error":{"code":"VALIDATION_ERROR","message":"Route not found"}}', 400)->foo();
+        $this->api('{"success":false,"error":{"code":"PARAM_NOT_FOUND","message":"Route not found"}}', 400)->foo();
     }
 
     public function testDetailsShapes(): void
     {
-        $body = '{"success":false,"error":{"code":"VALIDATION_ERROR","message":"m","details":{"query.age":"too big"}}}';
+        $body = '{"success":false,"error":{"code":"INVALID_PARAM_VALUE","message":"m","details":{"query.age":"too big"}}}';
 
         try {
             $this->api($body, 422)->bmi();
@@ -482,7 +487,7 @@ final class NestApiTest extends TestCase
         try {
             $this->api('{"success":false,"error":{"code":"NOT_FOUND","message":"m"}}', 404)->foo();
             self::fail('Expected an exception');
-        } catch (ServiceNotFoundException $e) {
+        } catch (ServiceOrResultNotFoundException $e) {
             self::assertNull($e->details);
         }
     }
