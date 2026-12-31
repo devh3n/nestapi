@@ -62,7 +62,8 @@ class NestApi
         $this->apikey = $apikey ?? '';
         $this->version = self::checkVersion($version);
         $this->baseUrl = rtrim($baseUrl, '/');
-        $this->client = $client ?? new Client(['timeout' => $timeout, 'verify' => true]);
+
+        $this->client = $client ?? new Client(['timeout' => self::checkTimeout($timeout), 'verify' => true]);
         $this->requestFactory = $requestFactory ?? new HttpFactory();
     }
 
@@ -96,7 +97,7 @@ class NestApi
         $request = $this->requestFactory
             ->createRequest(strtoupper($method), $this->buildUrl($service, $params))
             ->withHeader('Accept', 'application/json');
-        
+
         if ($this->apikey !== '') {
             $request = $request->withHeader('Authorization', 'Bearer ' . $this->apikey);
         }
@@ -112,11 +113,40 @@ class NestApi
 
     /**
      * Return a copy bound to another API version; this instance is unchanged.
+     * @deprecated Use withVersion() instead.
      */
     public function version(int $version): static
     {
         $copy = clone $this;
         $copy->version = self::checkVersion($version);
+
+        return $copy;
+    }
+
+    /**
+     * Return a copy bound to another API version; this instance is unchanged.
+     */
+    public function withVersion(int $version): static
+    {
+        $copy = clone $this;
+        $copy->version = self::checkVersion($version);
+
+        return $copy;
+    }
+
+    /**
+     * Return a copy bound to another API Key; this instance is unchanged.
+     */
+    public function withApiKey(
+        #[SensitiveParameter]
+        string $apikey
+    ): static {
+        if (trim($apikey) === '') {
+            throw new InvalidArgumentException('API key cannot be empty.');
+        }
+
+        $copy = clone $this;
+        $copy->apikey = $apikey;
 
         return $copy;
     }
@@ -128,6 +158,15 @@ class NestApi
         }
 
         return $version;
+    }
+
+    private static function checkTimeout(float $timeout): float
+    {
+        if ($timeout <= 0) {
+            throw new InvalidArgumentException('Timeout must be greater than zero.');
+        }
+
+        return $timeout;
     }
 
     private static function toRoute(string $method): string
