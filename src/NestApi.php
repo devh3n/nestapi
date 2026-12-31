@@ -239,7 +239,6 @@ class NestApi
         $message = is_string($error['message'] ?? null) ? $error['message'] : "API error (HTTP {$status}).";
 
         $class = match (true) {
-            $code === 'INTERNAL_ERROR', $status >= 500 => ServerException::class,
             $code === 'BAD_REQUEST' => BadRequestException::class,
             $code === 'NOT_FOUND' => ServiceOrResultNotFoundException::class,
             $code === 'UNAUTHORIZED' => UnauthorizedException::class,
@@ -247,6 +246,8 @@ class NestApi
             $code === 'PARAM_NOT_FOUND', $code === 'INVALID_PARAM_VALUE' => ValidationException::class,
             $code === 'UPSTREAM_UNAVAILABLE' => UpstreamUnavailableException::class,
             $code === 'EMPTY_ANSWER' => EmptyAnswerException::class,
+            
+            $code === 'INTERNAL_ERROR', $status >= 500 => ServerException::class,
             
             default => ApiException::class,
         };
