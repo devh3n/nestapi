@@ -13,11 +13,13 @@ use InvalidArgumentException;
 use LogicException;
 use NestApi\Exception\ApiException;
 use NestApi\Exception\BadRequestException;
+use NestApi\Exception\EmptyAnswerException;
 use NestApi\Exception\ForbiddenException;
 use NestApi\Exception\ServerException;
 use NestApi\Exception\ServiceOrResultNotFoundException;
 use NestApi\Exception\TransportException;
 use NestApi\Exception\UnauthorizedException;
+use NestApi\Exception\UpstreamUnavailableException;
 use NestApi\Exception\ValidationException;
 use NestApi\Http\Response;
 use NestApi\NestApi;
@@ -497,8 +499,8 @@ final class NestApiTest extends TestCase
             'param not found' => ['PARAM_NOT_FOUND', 400, ValidationException::class],
             'invalid param value' => ['INVALID_PARAM_VALUE', 400, ValidationException::class],
             'internal error' => ['INTERNAL_ERROR', 500, ServerException::class],
-            'upstream unavailable' => ['UPSTREAM_UNAVAILABLE', 503, ServerException::class],
-            'empty answer' => ['EMPTY_ANSWER', 502, ServerException::class],
+            'upstream unavailable' => ['UPSTREAM_UNAVAILABLE', 503, UpstreamUnavailableException::class],
+            'empty answer' => ['EMPTY_ANSWER', 503, EmptyAnswerException::class],
         ];
     }
 
