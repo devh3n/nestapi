@@ -13,14 +13,12 @@ use InvalidArgumentException;
 use LogicException;
 use NestApi\Exception\ApiException;
 use NestApi\Exception\BadRequestException;
-use NestApi\Exception\EmptyAnswerException;
 use NestApi\Exception\ForbiddenException;
 use NestApi\Exception\ServerException;
 use NestApi\Exception\ServiceOrResultNotFoundException;
 use NestApi\Exception\TransportException;
 use NestApi\Exception\UnauthorizedException;
 use NestApi\Exception\ValidationException;
-use NestApi\Exception\UpstreamUnavailableException;
 use NestApi\Http\Response;
 use NestApi\NestApi;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -80,24 +78,90 @@ final class NestApiTest extends TestCase
 
     // Routing
 
-    /** @return array<string, array{string, string}> */
+    /** @return array<string, array{string, int}> */
     public static function routes(): array
     {
         return [
-            'lower camel' => ['chatAi', 'chat-ai'],
-            'upper camel' => ['ChatAi', 'chat-ai'],
-            'acronym' => ['chatAI', 'chat-a-i'],
-            'two words' => ['ipInfo', 'ip-info'],
-            'search' => ['searchShazam', 'search-shazam'],
-            'single word' => ['bmi', 'bmi'],
-            'first letter only' => ['Bmi', 'bmi'],
-            'digits' => ['num2words', 'num2words'],
-            'digits then upper' => ['soundcloudDownloadV2', 'soundcloud-download-v2'],
+            'v1 joke' => ['joke', 1],
+            'v1 fal hafez' => ['fal-hafez', 1],
+            'v1 cafe bazaar search' => ['search-cafebazaar', 1],
+            'v1 alanchand' => ['alanchand', 1],
+            'v1 gold rate' => ['gold-rate', 1],
+            'v1 iran jib' => ['iran-jib', 1],
+            'v1 footballi' => ['footballi', 1],
+            'v1 ai signature' => ['ai-signature-generation', 1],
+            'v1 ascii art' => ['ascii-art-generation', 1],
+            'v1 font generation' => ['font-generation', 1],
+            'v1 chat ai' => ['chat-ai', 1],
+            'v1 google translate' => ['google-translate', 1],
+            'v1 instagram analyzer' => ['instagram-analyzer', 1],
+            'v1 bmi' => ['bmi', 1],
+            'v1 pinterest downloader' => ['pinterest-downloader', 1],
+            'v1 instagram downloader' => ['instagram-downloader', 1],
+            'v1 soundcloud downloader' => ['soundcloud-downloader', 1],
+            'v1 soundcloud search' => ['search-soundcloud', 1],
+            'v1 spotify downloader' => ['spotify-downloader', 1],
+            'v1 instagram profile viewer' => ['instagram-profile-viewer', 1],
+            'v1 ip info' => ['ip-info', 1],
+            'v1 mobile search' => ['search-mobile', 1],
+            'v1 myket search' => ['search-myket', 1],
+            'v1 basalam search' => ['search-basalam', 1],
+            'v1 digikala search' => ['search-digikala', 1],
+            'v1 divar search' => ['search-divar', 1],
+            'v1 shazam search' => ['search-shazam', 1],
+            'v1 uptvs search' => ['search-uptvs', 1],
+            'v1 youtube search' => ['search-youtube', 1],
+            'v1 number to words' => ['number-to-words', 1],
+            'v1 prayer times' => ['prayer-times', 1],
+            'v1 qrcode' => ['qrcode', 1],
+            'v1 random quote' => ['random-quote', 1],
+            'v1 remove background' => ['remove-bg', 1],
+            'v1 text scanner' => ['text-scanner', 1],
+            'v1 text to speech' => ['text-to-speech', 1],
+            'v1 tgju crypto' => ['tgju-crypto', 1],
+            'v1 tipax tracking' => ['tipax-tracking', 1],
+            'v1 vajehyab' => ['vajehyab', 1],
+            'v1 wallet check' => ['wallet-check', 1],
+            'v1 random wallpaper' => ['wallpaper-random', 1],
+            'v1 weather' => ['weather', 1],
+            'v1 wikipedia' => ['wikipedia', 1],
+            'v1 wispr flow' => ['wispr-flow', 1],
+            'v1 youtube downloader' => ['youtube-downloader', 1],
+            'v1 ahangify search' => ['search-ahangify', 1],
+            'v1 domain info' => ['domain-info', 1],
+            'v1 qr scanner' => ['qr-scanner', 1],
+            'v1 tiktok downloader' => ['tiktok-downloader', 1],
+            'v1 upscale image' => ['upscale-image', 1],
+            'v2 instagram downloader' => ['instagram-downloader', 2],
+            'v2 spotify downloader' => ['spotify-downloader', 2],
+            'v2 youtube downloader' => ['youtube-downloader', 2],
+            'v2 card inquiry' => ['card-tnquiry', 2],
         ];
     }
 
     #[DataProvider('routes')]
-    public function testMethodNameBecomesRoute(string $method, string $route): void
+    public function testDocumentedRoutes(string $route, int $version): void
+    {
+        $this->api(version: $version)->call($route);
+
+        self::assertSame("https://api.nestapi.ir/v{$version}/{$route}", $this->lastUrl());
+        self::assertSame('POST', $this->client->requests[0]->getMethod());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function documentedDynamicRoutes(): array
+    {
+        return [
+            'chat ai' => ['chatAi', 'chat-ai'],
+            'ip info' => ['ipInfo', 'ip-info'],
+            'shazam search' => ['searchShazam', 'search-shazam'],
+            'soundcloud downloader' => ['soundcloudDownloader', 'soundcloud-downloader'],
+            'mobile search' => ['searchMobile', 'search-mobile'],
+        ];
+    }
+
+    #[DataProvider('documentedDynamicRoutes')]
+    public function testMethodNameBecomesDocumentedRoute(string $method, string $route): void
     {
         $this->api()->$method();
 
@@ -196,11 +260,8 @@ final class NestApiTest extends TestCase
 
     public function testCallUsesExactRoute(): void
     {
-        $this->api()->call('MobileSearch', ['q' => 'x']);
-        self::assertSame('https://api.nestapi.ir/v1/MobileSearch?q=x', $this->lastUrl());
-
-        $this->api()->call('version');
-        self::assertSame('https://api.nestapi.ir/v1/version', $this->lastUrl());
+        $this->api()->call('search-mobile', ['q' => 'x']);
+        self::assertSame('https://api.nestapi.ir/v1/search-mobile?q=x', $this->lastUrl());
     }
 
     public function testServiceNameCannotInjectIntoUrl(): void
@@ -212,11 +273,11 @@ final class NestApiTest extends TestCase
 
     public function testRequestSendsMethodAndKeepsParamsInQuery(): void
     {
-        $this->api()->request('post', 'upload-file', ['a' => 1]);
+        $this->api()->request('post', 'search-mobile', ['q' => 'nestapi']);
 
         $request = $this->client->requests[0];
         self::assertSame('POST', $request->getMethod());
-        self::assertSame('a=1', $request->getUri()->getQuery());
+        self::assertSame('q=nestapi', $request->getUri()->getQuery());
         self::assertSame('', (string) $request->getBody());
     }
 
@@ -238,20 +299,20 @@ final class NestApiTest extends TestCase
 
     public function testConstructorVersion(): void
     {
-        $this->api(version: 2)->bmi();
+        $this->api(version: 2)->instagramDownloader();
 
-        self::assertStringContainsString('/v2/bmi', $this->lastUrl());
+        self::assertStringContainsString('/v2/instagram-downloader', $this->lastUrl());
     }
 
     public function testVersionReturnsCopyAndLeavesOriginalUnchanged(): void
     {
         $api = $this->api();
-        $copy = $api->version(3);
+        $copy = $api->version(2);
 
         self::assertNotSame($api, $copy);
 
-        $copy->bmi();
-        self::assertStringContainsString('/v3/bmi', $this->lastUrl());
+        $copy->instagramDownloader();
+        self::assertStringContainsString('/v2/instagram-downloader', $this->lastUrl());
 
         $api->bmi();
         self::assertStringContainsString('/v1/bmi', $this->lastUrl());
@@ -434,14 +495,10 @@ final class NestApiTest extends TestCase
             'unauthorized' => ['UNAUTHORIZED', 401, UnauthorizedException::class],
             'forbidden' => ['FORBIDDEN', 403, ForbiddenException::class],
             'param not found' => ['PARAM_NOT_FOUND', 400, ValidationException::class],
-            'invalid param value' => ['INVALID_PARAM_VALUE', 422, ValidationException::class],
-            'upstream unavailable' => ['UPSTREAM_UNAVAILABLE', 400, UpstreamUnavailableException::class],
-            'empty answer' => ['EMPTY_ANSWER', 400, EmptyAnswerException::class],
-            'other 500' => ['DATABASE_ERROR', 500, ServerException::class],
-            'other 503' => ['SERVICE_UNAVAILABLE', 503, ServerException::class],
-            'custom 5xx' => ['VOICES_FETCH_FAILED', 502, ServerException::class],
-            'custom 4xx' => ['INVALID_IP', 400, ApiException::class],
-            'just below 500' => ['SOMETHING', 499, ApiException::class],
+            'invalid param value' => ['INVALID_PARAM_VALUE', 400, ValidationException::class],
+            'internal error' => ['INTERNAL_ERROR', 500, ServerException::class],
+            'upstream unavailable' => ['UPSTREAM_UNAVAILABLE', 503, ServerException::class],
+            'empty answer' => ['EMPTY_ANSWER', 502, ServerException::class],
         ];
     }
 
@@ -472,13 +529,25 @@ final class NestApiTest extends TestCase
 
     public function testDetailsShapes(): void
     {
-        $body = '{"success":false,"error":{"code":"INVALID_PARAM_VALUE","message":"m","details":{"query.age":"too big"}}}';
+        $details = [
+            'parameter' => 'age',
+            'description' => 'The age parameter has an invalid value',
+            'allowedValues' => '1-120',
+        ];
+        $body = json_encode([
+            'success' => false,
+            'error' => [
+                'code' => 'INVALID_PARAM_VALUE',
+                'message' => 'Invalid parameter value',
+                'details' => $details,
+            ],
+        ]);
 
         try {
-            $this->api($body, 422)->bmi();
+            $this->api($body, 400)->bmi();
             self::fail('Expected an exception');
         } catch (ValidationException $e) {
-            self::assertSame(['query.age' => 'too big'], $e->details);
+            self::assertSame($details, $e->details);
         }
     }
 
